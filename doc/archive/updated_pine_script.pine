@@ -1,0 +1,1585 @@
+//@version=5
+indicator("缠论高级K线策略系统 Chan Theory Advanced K-Line Strategy", shorttitle="缠论K线", overlay=true, max_lines_count=500, max_boxes_count=200, max_labels_count=500, max_polylines_count=100)
+
+// ================== 输入参数 INPUT PARAMETERS ==================
+var g1 = "趋势参数 Trend Parameters"
+short_period = input.int(5, "短期均线 Short MA", minval=3, maxval=50, group=g1)
+long_period = input.int(20, "长期均线 Long MA", minval=10, maxval=200, group=g1)
+trend_strength = input.int(3, "趋势强度确认 Trend Strength", minval=2, maxval=10, group=g1)
+
+var g2 = "中枢参数 Central Hub Parameters"
+min_hub_length = input.int(9, "最小中枢长度 Min Hub Length", minval=5, maxval=50, group=g2)
+hub_extension_ratio = input.float(1.618, "中枢扩展比例 Hub Extension Ratio", minval=1.0, maxval=3.0, step=0.1, group=g2)
+zhongshu_sensitivity = input.float(0.382, "中枢敏感度 Hub Sensitivity", minval=0.1, maxval=0.8, step=0.05, group=g2)
+
+var g3 = "背驰参数 Divergence Parameters"
+macd_fast = input.int(12, "MACD快线 MACD Fast", group=g3)
+macd_slow = input.int(26, "MACD慢线 MACD Slow", group=g3)
+macd_signal = input.int(9, "MACD信号线 MACD Signal", group=g3)
+div_lookback = input.int(30, "背驰回看周期 Divergence Lookback", group=g3)
+
+var g4 = "视觉设置 Visual Settings"
+show_fractal = input.bool(true, "显示分型 Show Fractals", group=g4)
+show_bi = input.bool(true, "显示笔 Show Bi (Strokes)", group=g4)
+show_zhongshu = input.bool(true, "显示中枢 Show Central Hubs", group=g4)
+show_sub_zhongshu = input.bool(true, "显示次级别中枢 Show Sub-Level Hubs", group=g4)
+show_trend_lines = input.bool(true, "显示趋势线 Show Trend Lines", group=g4)
+show_buy_sell = input.bool(true, "显示买卖点 Show Buy/Sell Points", group=g4)
+show_divergence = input.bool(true, "显示背驰 Show Divergence", group=g4)
+show_ma_kiss = input.bool(true, "显示均线之吻 Show MA Kiss", group=g4)
+show_support_resistance = input.bool(true, "显示支撑阻力 Show Support/Resistance", group=g4)
+show_info_panel = input.bool(true, "显示信息面板 Show Info Panel", group=g4)
+show_debug_panel = input.bool(false, "显示调试面板 Show Debug Panel", group=g4)
+show_debug_colors = input.bool(false, "显示调试背景色 Show Debug Colors", group=g4)
+panel_position = input.string("top_right", "面板位置 Panel Position", options=["top_right", "top_left", "bottom_right", "bottom_left"], group=g4)
+
+var g6 = "颜色设置 Color Settings"
+// 分型颜色
+color_fractal_top = input.color(color.red, "顶分型颜色 Top Fractal", group=g6)
+color_fractal_bottom = input.color(color.lime, "底分型颜色 Bottom Fractal", group=g6)
+// 笔的颜色
+color_bi_up = input.color(color.red, "上升笔颜色 Up Bi", group=g6)
+color_bi_down = input.color(color.blue, "下降笔颜色 Down Bi", group=g6)
+// 中枢颜色
+color_zhongshu_up = input.color(color.new(color.green, 70), "上涨中枢 Uptrend Zhongshu", group=g6)
+color_zhongshu_down = input.color(color.new(color.red, 70), "下跌中枢 Downtrend Zhongshu", group=g6)
+color_zhongshu_neutral = input.color(color.new(color.purple, 70), "震荡中枢 Neutral Zhongshu", group=g6)
+color_zhongshu_sub = input.color(color.new(color.purple, 85), "次级别中枢 Sub Zhongshu", group=g6)
+// 买卖点颜色
+color_buy1 = input.color(color.lime, "一买颜色 First Buy", group=g6)
+color_buy2 = input.color(color.green, "二买颜色 Second Buy", group=g6)
+color_buy3 = input.color(color.aqua, "三买颜色 Third Buy", group=g6)
+color_sell1 = input.color(color.red, "一卖颜色 First Sell", group=g6)
+color_sell2 = input.color(color.orange, "二卖颜色 Second Sell", group=g6)
+color_sell3 = input.color(color.fuchsia, "三卖颜色 Third Sell", group=g6)
+// 均线颜色
+color_ma_short = input.color(color.blue, "短期均线 Short MA", group=g6)
+color_ma_long = input.color(color.red, "长期均线 Long MA", group=g6)
+// 支撑阻力颜色
+color_support = input.color(color.green, "支撑线 Support", group=g6)
+color_resistance = input.color(color.red, "阻力线 Resistance", group=g6)
+// 背驰颜色
+color_divergence_bull = input.color(color.yellow, "底背驰 Bull Divergence", group=g6)
+color_divergence_bear = input.color(color.orange, "顶背驰 Bear Divergence", group=g6)
+// 止损线颜色
+color_stop_loss = input.color(color.red, "止损线 Stop Loss", group=g6)
+
+var g5 = "策略参数 Strategy Parameters"
+enable_alerts = input.bool(true, "启用警报 Enable Alerts", group=g5)
+risk_reward_ratio = input.float(2.0, "风险收益比 Risk/Reward Ratio", minval=1.0, maxval=5.0, step=0.1, group=g5)
+sr_lookback = input.int(30, "支撑阻力回看周期 S/R Lookback", minval=20, maxval=200, group=g5)
+max_sr_levels = input.int(1, "最大支撑阻力数量 Max S/R Levels", minval=1, maxval=5, group=g5)
+
+// ================== 核心计算 CORE CALCULATIONS ==================
+// 移动平均线
+short_ma = ta.ema(close, short_period)
+long_ma = ta.ema(close, long_period)
+
+// MACD计算
+[macd_line, signal_line, macd_histogram] = ta.macd(close, macd_fast, macd_slow, macd_signal)
+
+// ================== K线预处理 - 处理包含关系 K-BAR PREPROCESSING ==================
+// 存储处理后的K线数据
+var array<float> processed_high = array.new<float>()
+var array<float> processed_low = array.new<float>()
+var array<float> processed_open = array.new<float>()
+var array<float> processed_close = array.new<float>()
+var array<int> processed_bars = array.new<int>()
+var array<int> processed_direction = array.new<int>()  // 1=up, -1=down, 0=first bar
+
+// 存储历史中枢用于计数
+var array<float> zhongshu_high_history = array.new<float>()
+var array<float> zhongshu_low_history = array.new<float>()
+var array<int> zhongshu_start_history = array.new<int>()
+var array<int> zhongshu_end_history = array.new<int>()
+var array<int> zhongshu_trend_history = array.new<int>()  // 1=uptrend, -1=downtrend, 0=neutral
+
+// 初始化
+if bar_index == 0
+    array.push(processed_high, high)
+    array.push(processed_low, low)
+    array.push(processed_open, open)
+    array.push(processed_close, close)
+    array.push(processed_bars, bar_index)
+    array.push(processed_direction, 0)
+
+// 处理包含关系
+if barstate.isconfirmed or bar_index == 0
+    if array.size(processed_high) == 0
+        // 第一根K线
+        array.push(processed_high, high)
+        array.push(processed_low, low)
+        array.push(processed_open, open)
+        array.push(processed_close, close)
+        array.push(processed_bars, bar_index)
+        array.push(processed_direction, 0)
+    else
+        // 获取最后一根处理过的K线
+        last_high = array.get(processed_high, array.size(processed_high) - 1)
+        last_low = array.get(processed_low, array.size(processed_low) - 1)
+        last_dir = array.get(processed_direction, array.size(processed_direction) - 1)
+        
+        // 检查包含关系
+        current_contains_last = high >= last_high and low <= last_low
+        last_contains_current = last_high >= high and last_low <= low
+        
+        if current_contains_last or last_contains_current
+            // 存在包含关系，需要合并
+            new_high = high
+            new_low = low
+            
+            // 根据方向处理包含关系
+            if last_dir == 1  // 上升趋势
+                new_high := math.max(high, last_high)
+                new_low := math.max(low, last_low)
+            else if last_dir == -1  // 下降趋势
+                new_high := math.min(high, last_high)
+                new_low := math.min(low, last_low)
+            else  // 第一次包含，看前一根
+                if array.size(processed_high) >= 2
+                    prev_high = array.get(processed_high, array.size(processed_high) - 2)
+                    if last_high > prev_high  // 上升
+                        new_high := math.max(high, last_high)
+                        new_low := math.max(low, last_low)
+                    else  // 下降
+                        new_high := math.min(high, last_high)
+                        new_low := math.min(low, last_low)
+                else
+                    // 默认向上处理
+                    new_high := math.max(high, last_high)
+                    new_low := math.max(low, last_low)
+            
+            // 更新最后一根K线
+            array.set(processed_high, array.size(processed_high) - 1, new_high)
+            array.set(processed_low, array.size(processed_low) - 1, new_low)
+            array.set(processed_close, array.size(processed_close) - 1, close)
+            // 保持原始bar index不变，表示这是合并后的K线
+        else
+            // 没有包含关系，添加新K线
+            array.push(processed_high, high)
+            array.push(processed_low, low)
+            array.push(processed_open, open)
+            array.push(processed_close, close)
+            array.push(processed_bars, bar_index)
+            
+            // 确定新的方向
+            new_dir = 0
+            if high > last_high and low > last_low
+                new_dir := 1  // 上升
+            else if high < last_high and low < last_low
+                new_dir := -1  // 下降
+            else
+                new_dir := last_dir  // 保持原方向
+            
+            array.push(processed_direction, new_dir)
+            
+            // 限制数组大小
+            if array.size(processed_high) > 500
+                array.shift(processed_high)
+                array.shift(processed_low)
+                array.shift(processed_open)
+                array.shift(processed_close)
+                array.shift(processed_bars)
+                array.shift(processed_direction)
+
+// 获取处理后的K线数据用于分型识别
+get_processed_value(arr, offset) =>
+    size = array.size(arr)
+    if size > offset
+        array.get(arr, size - 1 - offset)
+    else
+        na
+
+// 分型识别 FRACTAL IDENTIFICATION
+// 确认方法：
+// K1,K2,K3形成顶/底分型（K2是中间K线）
+// 顶分型：K2的高点是三根K线中最高的，K4确认下跌（K4高点<K3高点）
+// 底分型：K2的低点是三根K线中最低的，K4确认上涨（K4低点>K3低点）
+// K2的低/高点就是最低/高点
+
+// 使用处理后的K线数据进行分型识别
+p_high_0 = get_processed_value(processed_high, 0)
+p_high_1 = get_processed_value(processed_high, 1) 
+p_high_2 = get_processed_value(processed_high, 2)
+p_high_3 = get_processed_value(processed_high, 3)
+p_high_4 = get_processed_value(processed_high, 4)
+
+p_low_0 = get_processed_value(processed_low, 0)
+p_low_1 = get_processed_value(processed_low, 1)
+p_low_2 = get_processed_value(processed_low, 2) 
+p_low_3 = get_processed_value(processed_low, 3)
+p_low_4 = get_processed_value(processed_low, 4)
+
+p_bar_3 = get_processed_value(processed_bars, 3)
+
+// 顶分型：K2的高点是三根K线中最高的，且K4确认下跌趋势
+fractal_high_pattern = not na(p_high_3) and not na(p_high_2) and not na(p_high_4) and p_high_3 > p_high_2 and p_high_3 > p_high_4
+fractal_high_confirmed = fractal_high_pattern and not na(p_high_1) and (p_high_1 < p_high_2 or (p_high_1 <= p_high_2 and p_low_1 < p_low_2))
+fractal_high = fractal_high_confirmed and bar_index - p_bar_3 <= 10  // 确保不是太旧的信号
+
+// 底分型：K2的低点是三根K线中最低的，且K4确认上涨趋势  
+fractal_low_pattern = not na(p_low_3) and not na(p_low_2) and not na(p_low_4) and p_low_3 < p_low_2 and p_low_3 < p_low_4
+fractal_low_confirmed = fractal_low_pattern and not na(p_low_1) and (p_low_1 > p_low_2 or (p_low_1 >= p_low_2 and p_high_1 > p_high_2))
+fractal_low = fractal_low_confirmed and bar_index - p_bar_3 <= 10  // 确保不是太旧的信号
+
+// 存储分型点
+var array<float> fractal_highs = array.new<float>()
+var array<int> fractal_high_bars = array.new<int>()
+var array<float> fractal_lows = array.new<float>()
+var array<int> fractal_low_bars = array.new<int>()
+
+// 分型确认后存储
+if fractal_high  // K4确认了顶分型
+    array.push(fractal_highs, p_high_3)  // 存储顶分型的最高点（K2）
+    array.push(fractal_high_bars, int(p_bar_3))
+    if array.size(fractal_highs) > 100
+        array.shift(fractal_highs)
+        array.shift(fractal_high_bars)
+
+if fractal_low  // K4确认了底分型
+    array.push(fractal_lows, p_low_3)  // 存储底分型的最低点（K2）
+    array.push(fractal_low_bars, int(p_bar_3))
+    if array.size(fractal_lows) > 100
+        array.shift(fractal_lows)
+        array.shift(fractal_low_bars)
+
+// ================== 笔的识别 BI (STROKE) IDENTIFICATION ==================
+// 笔的规则：至少4根不包含K线，从低点到高点或高点到低点
+var line current_bi = na
+var bool last_was_high = false
+var float last_fractal_price = na
+var int last_fractal_bar = na
+var float current_extreme = na
+var int current_extreme_bar = na
+var line extending_bi = na  // 用于延续当前笔
+
+// 存储笔的信息用于中枢计算
+var array<float> bi_highs = array.new<float>()
+var array<float> bi_lows = array.new<float>()
+var array<int> bi_start_bars = array.new<int>()
+var array<int> bi_end_bars = array.new<int>()
+var array<line> bi_lines = array.new<line>()
+
+// 检查K线包含关系 - 修正版本
+bar_contains(bar1_high, bar1_low, bar2_high, bar2_low) =>
+    bar1_high >= bar2_high and bar1_low <= bar2_low
+
+// 查找两个bar之间的最高/最低点
+find_extreme_between(start_bar, end_bar, find_high) =>
+    extreme_val = find_high ? 0.0 : 999999.0
+    extreme_bar = start_bar
+    bars_to_check = math.min(bar_index - start_bar, 500)
+    
+    for i = 0 to bars_to_check
+        current_bar = bar_index - i
+        if current_bar >= start_bar and current_bar <= end_bar
+            if find_high
+                if high[i] > extreme_val
+                    extreme_val := high[i]
+                    extreme_bar := current_bar
+            else
+                if low[i] < extreme_val
+                    extreme_val := low[i]
+                    extreme_bar := current_bar
+    [extreme_val, extreme_bar]
+
+// 计算两个位置之间的不包含K线数量（使用处理后的K线）
+count_non_inclusive_bars_between(start_bar, end_bar) =>
+    if start_bar >= end_bar
+        0
+    else
+        // 在处理后的K线中找到对应的索引
+        start_idx = -1
+        end_idx = -1
+        
+        for i = 0 to array.size(processed_bars) - 1
+            bar = array.get(processed_bars, i)
+            if bar >= start_bar and start_idx == -1
+                start_idx := i
+            if bar >= end_bar
+                end_idx := i
+                break
+        
+        if start_idx == -1 or end_idx == -1
+            0
+        else
+            // 处理后的K线已经解决了包含关系，直接计数
+            end_idx - start_idx
+
+// 处理笔的绘制
+if show_bi
+    // 删除旧的笔线
+    if array.size(bi_lines) > 100
+        line.delete(array.shift(bi_lines))
+    
+    // 初始化起始点 - 使用确认后的分型
+    if na(last_fractal_price) and (bar_index > 10 or fractal_high or fractal_low)
+        // 尝试从历史分型初始化
+        if array.size(fractal_highs) > 0 and array.size(fractal_lows) > 0
+            last_high_bar = array.get(fractal_high_bars, array.size(fractal_high_bars) - 1)
+            last_low_bar = array.get(fractal_low_bars, array.size(fractal_low_bars) - 1)
+            if last_high_bar > last_low_bar
+                last_was_high := true
+                last_fractal_price := array.get(fractal_highs, array.size(fractal_highs) - 1)
+                last_fractal_bar := last_high_bar
+                current_extreme := low
+                current_extreme_bar := bar_index
+            else
+                last_was_high := false
+                last_fractal_price := array.get(fractal_lows, array.size(fractal_lows) - 1)
+                last_fractal_bar := last_low_bar
+                current_extreme := high
+                current_extreme_bar := bar_index
+        else if fractal_high  // 顶分型刚被K4确认，开始向下找
+            last_was_high := true
+            last_fractal_price := p_high_3  // K2的高点
+            last_fractal_bar := int(p_bar_3)  // K2的位置
+            current_extreme := low  // 立即开始寻找低点
+            current_extreme_bar := bar_index
+            // 查找从分型点到现在的最低点
+            for i = 0 to 3
+                if low[i] < current_extreme
+                    current_extreme := low[i]
+                    current_extreme_bar := bar_index - i
+            // 立即绘制向下的延续线
+            extending_bi := line.new(last_fractal_bar, last_fractal_price, current_extreme_bar, current_extreme,
+                                   color=color.blue, width=2, style=line.style_dotted)
+        else if fractal_low  // 底分型刚被K4确认，开始向上找
+            last_was_high := false
+            last_fractal_price := p_low_3  // K2的低点
+            last_fractal_bar := int(p_bar_3)  // K2的位置
+            current_extreme := high  // 立即开始寻找高点
+            current_extreme_bar := bar_index
+            // 查找从分型点到现在的最高点
+            for i = 0 to 3
+                if high[i] > current_extreme
+                    current_extreme := high[i]
+                    current_extreme_bar := bar_index - i
+            // 立即绘制向上的延续线
+            extending_bi := line.new(last_fractal_bar, last_fractal_price, current_extreme_bar, current_extreme,
+                                   color=color.red, width=2, style=line.style_dotted)
+    else
+        // 更新当前极值和延续线
+        if last_was_high
+            // 从高点开始，寻找更低点（向下的笔）
+            if low < current_extreme
+                current_extreme := low
+                current_extreme_bar := bar_index
+            
+            // 检查是否形成有效的底分型笔（确认后）
+            if fractal_low
+                // 计算不包含K线数量 - 从笔起点到分型点
+                bar_count = bar_index - 3 - last_fractal_bar
+                if bar_count >= 3  // 至少3根K线
+                    non_inclusive = count_non_inclusive_bars_between(last_fractal_bar, bar_index - 3)
+                    if non_inclusive >= 3
+                        // 确认当前下跌笔，删除延续线
+                        if not na(extending_bi)
+                            line.delete(extending_bi)
+                            extending_bi := na
+                        
+                        // 绘制确认的下跌笔（蓝色）- 使用实际的极值点
+                        // 查找笔的起点到分型点之间的最低点
+                        [actual_low, actual_low_bar] = find_extreme_between(last_fractal_bar, bar_index - 3, false)
+                        // 如果当前范围内有更低点，使用它
+                        if current_extreme < actual_low
+                            actual_low = current_extreme
+                            actual_low_bar = current_extreme_bar
+                        new_line = line.new(last_fractal_bar, last_fractal_price, actual_low_bar, actual_low, 
+                                          color=color_bi_down, width=2, style=line.style_solid)
+                        array.push(bi_lines, new_line)
+                        
+                        // 记录笔的信息
+                        array.push(bi_highs, last_fractal_price)
+                        array.push(bi_lows, actual_low)
+                        array.push(bi_start_bars, last_fractal_bar)
+                        array.push(bi_end_bars, actual_low_bar)
+                        if array.size(bi_highs) > 100
+                            array.shift(bi_highs)
+                            array.shift(bi_lows)
+                            array.shift(bi_start_bars)
+                            array.shift(bi_end_bars)
+                        
+                        // 切换到上涨笔
+                        last_was_high := false
+                        last_fractal_price := actual_low
+                        last_fractal_bar := actual_low_bar
+                        current_extreme := high  // 立即开始寻找高点
+                        current_extreme_bar := bar_index
+                        // 立即开始新的延续线
+                        extending_bi := line.new(last_fractal_bar, last_fractal_price, current_extreme_bar, current_extreme,
+                                               color=color.red, width=2, style=line.style_solid)
+            
+            // 绘制延续线（当前下跌笔的延续）
+            if not na(extending_bi)
+                line.delete(extending_bi)
+            extending_bi := line.new(last_fractal_bar, last_fractal_price, current_extreme_bar, current_extreme,
+                                   color=color.blue, width=2, style=line.style_dotted)
+        else
+            // 从低点开始，寻找更高点（向上的笔）
+            if high > current_extreme
+                current_extreme := high
+                current_extreme_bar := bar_index
+            
+            // 检查是否形成有效的顶分型笔（确认后）
+            if fractal_high
+                // 计算不包含K线数量 - 从笔起点到分型点
+                bar_count = bar_index - 3 - last_fractal_bar
+                if bar_count >= 3  // 至少3根K线
+                    non_inclusive = count_non_inclusive_bars_between(last_fractal_bar, bar_index - 3)
+                    if non_inclusive >= 3
+                        // 确认当前上涨笔，删除延续线
+                        if not na(extending_bi)
+                            line.delete(extending_bi)
+                            extending_bi := na
+                        
+                        // 绘制确认的上涨笔（红色）- 使用实际的极值点
+                        // 查找笔的起点到分型点之间的最高点
+                        [actual_high, actual_high_bar] = find_extreme_between(last_fractal_bar, bar_index - 3, true)
+                        // 如果当前范围内有更高点，使用它
+                        if current_extreme > actual_high
+                            actual_high = current_extreme
+                            actual_high_bar = current_extreme_bar
+                        new_line = line.new(last_fractal_bar, last_fractal_price, actual_high_bar, actual_high, 
+                                          color=color_bi_up, width=2, style=line.style_solid)
+                        array.push(bi_lines, new_line)
+                        
+                        // 记录笔的信息
+                        array.push(bi_highs, actual_high)
+                        array.push(bi_lows, last_fractal_price)
+                        array.push(bi_start_bars, last_fractal_bar)
+                        array.push(bi_end_bars, actual_high_bar)
+                        if array.size(bi_highs) > 100
+                            array.shift(bi_highs)
+                            array.shift(bi_lows)
+                            array.shift(bi_start_bars)
+                            array.shift(bi_end_bars)
+                        
+                        // 切换到下跌笔
+                        last_was_high := true
+                        last_fractal_price := actual_high
+                        last_fractal_bar := actual_high_bar
+                        current_extreme := low  // 立即开始寻找低点
+                        current_extreme_bar := bar_index
+                        // 立即开始新的延续线
+                        extending_bi := line.new(last_fractal_bar, last_fractal_price, current_extreme_bar, current_extreme,
+                                               color=color_bi_down, width=2, style=line.style_solid)
+            
+            // 绘制延续线（当前上涨笔的延续）
+            if not na(extending_bi)
+                line.delete(extending_bi)
+            extending_bi := line.new(last_fractal_bar, last_fractal_price, current_extreme_bar, current_extreme,
+                                   color=color.red, width=2, style=line.style_dotted)
+
+// ================== 中枢识别 CENTRAL HUB IDENTIFICATION ==================
+var box current_zhongshu = na
+var float zhongshu_high = na
+var float zhongshu_low = na
+var int zhongshu_start = na
+var int zhongshu_end = na
+var array<box> zhongshu_boxes = array.new<box>()
+
+// 检查是否有至少三个连续的笔重叠
+is_new_zhongshu = false
+var int last_zhongshu_bar = 0
+
+// 只在新的笔形成后检查中枢
+if array.size(bi_highs) >= 3 and bar_index - last_zhongshu_bar > 10
+    // 获取最近3个笔的高低点
+    h1 = array.get(bi_highs, array.size(bi_highs) - 1)
+    l1 = array.get(bi_lows, array.size(bi_lows) - 1)
+    h2 = array.get(bi_highs, array.size(bi_highs) - 2)
+    l2 = array.get(bi_lows, array.size(bi_lows) - 2)
+    h3 = array.get(bi_highs, array.size(bi_highs) - 3)
+    l3 = array.get(bi_lows, array.size(bi_lows) - 3)
+    
+    // 计算重叠区域
+    overlap_high = math.min(h1, math.min(h2, h3))
+    overlap_low = math.max(l1, math.max(l2, l3))
+    
+    // 计算每个笔的高度
+    bi1_height = h1 - l1
+    bi2_height = h2 - l2
+    bi3_height = h3 - l3
+    min_bi_height = math.min(bi1_height, math.min(bi2_height, bi3_height))
+    
+    // 如果存在足够的重叠 (至少是最小笔高度的10%)
+    overlap_size = overlap_high - overlap_low
+    if overlap_low < overlap_high and overlap_size > min_bi_height * 0.1
+        zhongshu_high := overlap_high
+        zhongshu_low := overlap_low
+        zhongshu_start := array.get(bi_start_bars, array.size(bi_start_bars) - 3)
+        zhongshu_end := array.get(bi_end_bars, array.size(bi_end_bars) - 1)
+        is_new_zhongshu := true
+        last_zhongshu_bar := bar_index
+
+if show_zhongshu and is_new_zhongshu
+    // 删除旧的中枢
+    if array.size(zhongshu_boxes) > 100
+        box.delete(array.shift(zhongshu_boxes))
+    
+    // 确定中枢趋势
+    current_zhongshu_trend = 0
+    if array.size(zhongshu_high_history) > 0
+        // 获取前一个中枢
+        prev_high = array.size(zhongshu_high_history) > 1 ? array.get(zhongshu_high_history, array.size(zhongshu_high_history) - 2) : na
+        prev_low = array.size(zhongshu_low_history) > 1 ? array.get(zhongshu_low_history, array.size(zhongshu_low_history) - 2) : na
+        
+        if not na(prev_high) and not na(prev_low)
+            // 判断新中枢相对于前一个中枢的位置
+            if zhongshu_low > prev_high
+                current_zhongshu_trend := 1  // 上涨趋势
+            else if zhongshu_high < prev_low
+                current_zhongshu_trend := -1  // 下跌趋势
+    
+    // 根据趋势选择颜色
+    zhongshu_color = current_zhongshu_trend == 1 ? color_zhongshu_up : 
+                     current_zhongshu_trend == -1 ? color_zhongshu_down : 
+                     color_zhongshu_neutral
+    
+    // 中枢文字标签
+    zhongshu_text = current_zhongshu_trend == 1 ? "上涨中枢" : 
+                    current_zhongshu_trend == -1 ? "下跌中枢" : 
+                    "震荡中枢"
+    
+    // 创建新的中枢
+    new_zhongshu = box.new(zhongshu_start, zhongshu_low, zhongshu_end, zhongshu_high, 
+                          border_color=color.new(zhongshu_color, 0), 
+                          border_style=line.style_dotted,
+                          border_width=2,
+                          bgcolor=zhongshu_color,
+                          text=zhongshu_text, text_color=color.new(zhongshu_color, 0), text_size=size.normal)
+    array.push(zhongshu_boxes, new_zhongshu)
+
+// ================== 次级别中枢检测 SUB-LEVEL ZHONGSHU DETECTION ==================
+// 检测成交密集区域，只画最小的价格重叠范围
+var array<box> sub_zhongshu_boxes = array.new<box>()
+var int last_sub_zhongshu_bar = 0
+
+// 次级别中枢检测参数
+density_lookback = 15  // 回看K线数量
+min_cluster_bars = 4   // 最小聚集K线数量
+
+// 检测次级别中枢 (成交密集区域)
+if show_sub_zhongshu and bar_index - last_sub_zhongshu_bar > 10
+    // 收集最近K线的价格数据
+    var prices = array.new<float>()
+    var bar_indices = array.new<int>()
+    array.clear(prices)
+    array.clear(bar_indices)
+    
+    // 收集价格数据
+    for i = 1 to density_lookback
+        mid_price = (high[i] + low[i]) / 2
+        array.push(prices, mid_price)
+        array.push(bar_indices, bar_index - i)
+    
+    // 找到价格最密集的区域
+    if array.size(prices) >= min_cluster_bars
+        // 计算价格标准差和平均值
+        sum_price = 0.0
+        for i = 0 to array.size(prices) - 1
+            sum_price := sum_price + array.get(prices, i)
+        avg_price = sum_price / array.size(prices)
+        
+        // 计算标准差
+        sum_sq_diff = 0.0
+        for i = 0 to array.size(prices) - 1
+            diff = array.get(prices, i) - avg_price
+            sum_sq_diff := sum_sq_diff + diff * diff
+        std_dev = math.sqrt(sum_sq_diff / array.size(prices))
+        
+        // 只有在价格聚集度足够高时才画中枢
+        if std_dev / avg_price < 0.01  // 标准差小于平均价格的1%
+            // 找到密集区域的边界
+            tolerance = std_dev * 0.5
+            upper_bound = avg_price + tolerance
+            lower_bound = avg_price - tolerance
+            
+            // 找到密集区域的时间范围
+            cluster_start = bar_index
+            cluster_end = bar_index
+            cluster_count = 0
+            
+            for i = 0 to array.size(prices) - 1
+                price = array.get(prices, i)
+                if price >= lower_bound and price <= upper_bound
+                    cluster_count := cluster_count + 1
+                    cluster_start := math.min(cluster_start, array.get(bar_indices, i))
+                    cluster_end := math.max(cluster_end, array.get(bar_indices, i))
+            
+            // 只有在足够多的K线聚集时才画中枢
+            if cluster_count >= min_cluster_bars and cluster_end - cluster_start >= 3
+                // 删除旧的次级别中枢
+                if array.size(sub_zhongshu_boxes) > 100
+                    box.delete(array.shift(sub_zhongshu_boxes))
+                
+                // 创建紧凑的次级别中枢
+                new_sub_zhongshu = box.new(cluster_start, lower_bound, cluster_end, upper_bound,
+                                         border_color=color.new(color_zhongshu_sub, 30),
+                                         border_style=line.style_dashed,
+                                         border_width=1,
+                                         bgcolor=color_zhongshu_sub)
+                array.push(sub_zhongshu_boxes, new_sub_zhongshu)
+                last_sub_zhongshu_bar := bar_index
+
+// ================== 趋势分析 TREND ANALYSIS ==================
+trend_state = 0
+market_sentiment = 0.0
+
+if not na(zhongshu_high) and not na(zhongshu_low)
+    if close > zhongshu_high * (1 + zhongshu_sensitivity * 0.5)
+        trend_state := 1
+    else if close < zhongshu_low * (1 - zhongshu_sensitivity * 0.5)
+        trend_state := -1
+    else
+        trend_state := 0
+
+// ================== 均线之吻分析 MA KISS ANALYSIS ==================
+ma_distance = math.abs(short_ma - long_ma) / close
+ma_distance_normalized = ma_distance * 100
+
+flying_kiss = ma_distance_normalized < 0.5
+lip_kiss = ma_distance_normalized >= 0.5 and ma_distance_normalized < 1.5
+wet_kiss = ta.cross(short_ma, long_ma)
+
+// ================== 背驰分析 DIVERGENCE ANALYSIS ==================
+// 在分型点处检查背驰
+calc_trend_strength(lookback) =>
+    strength = 0.0
+    for i = 0 to lookback - 1
+        strength := strength + math.abs(macd_histogram[i])
+    strength
+
+current_trend_strength = calc_trend_strength(div_lookback)
+prev_trend_strength = calc_trend_strength(div_lookback)[div_lookback]
+
+price_new_high = high > ta.highest(high, div_lookback)[1]
+price_new_low = low < ta.lowest(low, div_lookback)[1]
+strength_weakening = current_trend_strength < prev_trend_strength * 0.8
+
+// 只在分型点处检查背驰
+top_divergence = fractal_high and price_new_high and strength_weakening and macd_line > 0
+bottom_divergence = fractal_low and price_new_low and strength_weakening
+
+// ================== 动态支撑阻力位 DYNAMIC SUPPORT/RESISTANCE ==================
+// 用于存储支撑阻力线和标签
+var array<line> sr_lines = array.new<line>()
+var array<label> sr_labels = array.new<label>()
+
+// 清除旧的支撑阻力线和标签
+if show_support_resistance
+    // 清除旧线
+    if array.size(sr_lines) > 0
+        for i = 0 to array.size(sr_lines) - 1
+            line.delete(array.get(sr_lines, i))
+        array.clear(sr_lines)
+    
+    // 清除旧标签
+    if array.size(sr_labels) > 0
+        for i = 0 to array.size(sr_labels) - 1
+            label.delete(array.get(sr_labels, i))
+        array.clear(sr_labels)
+    
+    // 找出最近的支撑位
+    if array.size(fractal_lows) > 0
+        support_levels = array.new<float>()
+        support_bars = array.new<int>()
+        
+        // 收集有效的支撑位 - 只找最近的1个
+        for i = 0 to math.min(array.size(fractal_lows) - 1, 1)
+            level = array.get(fractal_lows, array.size(fractal_lows) - 1 - i)
+            level_bar = array.get(fractal_low_bars, array.size(fractal_low_bars) - 1 - i)
+            
+            // 只显示在当前价格下方且在回看周期内的支撑位
+            if level < close * 0.995 and bar_index - level_bar <= sr_lookback and level > close * 0.9
+                // 检查是否与已有支撑位太接近
+                is_valid = true
+                if array.size(support_levels) > 0
+                    for j = 0 to array.size(support_levels) - 1
+                        if math.abs(level - array.get(support_levels, j)) / level < 0.005  // 0.5%的容差
+                            is_valid := false
+                            break
+                
+                if is_valid
+                    array.push(support_levels, level)
+                    array.push(support_bars, level_bar)
+        
+        // 绘制最重要的支撑位（只画1个）
+        if array.size(support_levels) > 0
+            sup_level = array.get(support_levels, 0)
+            sup_bar = array.get(support_bars, 0)
+            
+            // 绘制虚线
+            sup_line = line.new(sup_bar, sup_level, bar_index + 10, sup_level,
+                              color=color.new(color_support, 30), 
+                              width=1, 
+                              style=line.style_dotted,
+                              extend=extend.right)
+            array.push(sr_lines, sup_line)
+            
+            // 添加价格标签
+            sup_label = label.new(bar_index + 5, sup_level, "S: " + str.tostring(sup_level, "#.##"), color=color.new(color_support, 80), textcolor=color_support, style=label.style_label_left, size=size.small)
+            array.push(sr_labels, sup_label)
+    
+    // 找出最近的阻力位
+    if array.size(fractal_highs) > 0
+        resistance_levels = array.new<float>()
+        resistance_bars = array.new<int>()
+        
+        // 收集有效的阻力位 - 只找最近的1个
+        for i = 0 to math.min(array.size(fractal_highs) - 1, 1)
+            level = array.get(fractal_highs, array.size(fractal_highs) - 1 - i)
+            level_bar = array.get(fractal_high_bars, array.size(fractal_high_bars) - 1 - i)
+            
+            // 只显示在当前价格上方且在回看周期内的阻力位
+            if level > close * 1.005 and bar_index - level_bar <= sr_lookback and level < close * 1.1
+                // 检查是否与已有阻力位太接近
+                is_valid = true
+                if array.size(resistance_levels) > 0
+                    for j = 0 to array.size(resistance_levels) - 1
+                        if math.abs(level - array.get(resistance_levels, j)) / level < 0.005  // 0.5%的容差
+                            is_valid := false
+                            break
+                
+                if is_valid
+                    array.push(resistance_levels, level)
+                    array.push(resistance_bars, level_bar)
+        
+        // 绘制最重要的阻力位（只画1个）
+        if array.size(resistance_levels) > 0
+            res_level = array.get(resistance_levels, 0)
+            res_bar = array.get(resistance_bars, 0)
+            
+            // 绘制虚线
+            res_line = line.new(res_bar, res_level, bar_index + 10, res_level,
+                              color=color.new(color_resistance, 30), 
+                              width=1, 
+                              style=line.style_dotted,
+                              extend=extend.right)
+            array.push(sr_lines, res_line)
+            
+            // 添加价格标签
+            res_label = label.new(bar_index + 5, res_level, "R: " + str.tostring(res_level, "#.##"), color=color.new(color_resistance, 80), textcolor=color_resistance, style=label.style_label_left, size=size.small)
+            array.push(sr_labels, res_label)
+
+// ================== 买卖点识别 BUY/SELL POINT IDENTIFICATION ==================
+// 跟踪最后一个中枢的状态
+var float last_zhongshu_high = na
+var float last_zhongshu_low = na
+var int last_zhongshu_end = 0
+var bool in_downtrend = false
+var bool in_uptrend = false
+
+// 跟踪每个笔内的买卖点，确保一笔内最多一个买点和一个卖点
+var int last_bi_with_buy = -1  // 记录最后一个有买点的笔的结束bar
+var int last_bi_with_sell = -1  // 记录最后一个有卖点的笔的结束bar
+var int last_buy_bar_global = 0  // 全局记录最后一个买点的bar
+var int last_sell_bar_global = 0  // 全局记录最后一个卖点的bar
+
+// 获取当前所在的笔
+get_current_bi_start() =>
+    current_bi_start = 0
+    if array.size(bi_end_bars) > 0
+        // 找到最近完成的笔
+        for i = array.size(bi_end_bars) - 1 to 0
+            bi_end = array.get(bi_end_bars, i)
+            if bi_end <= bar_index
+                current_bi_start := bi_end
+                break
+    current_bi_start
+
+// 计算同向中枢数量（下跌趋势中的中枢）
+count_downtrend_zhongshu() =>
+    count = 0
+    if array.size(zhongshu_high_history) >= 2
+        // 遍历所有相邻的中枢对，计算下跌趋势的中枢
+        for i = 1 to array.size(zhongshu_high_history) - 1
+            current_high = array.get(zhongshu_high_history, i)
+            current_low = array.get(zhongshu_low_history, i)
+            prev_high = array.get(zhongshu_high_history, i - 1)
+            prev_low = array.get(zhongshu_low_history, i - 1)
+            
+            // 如果当前中枢的高点低于前一个中枢的高点，计为下跌中枢
+            if current_high < prev_high
+                count := count + 1
+    count
+
+// 计算同向中枢数量（上涨趋势中的中枢）
+count_uptrend_zhongshu() =>
+    count = 0
+    if array.size(zhongshu_high_history) >= 2
+        // 遍历所有相邻的中枢对，计算上涨趋势的中枢
+        for i = 1 to array.size(zhongshu_high_history) - 1
+            current_high = array.get(zhongshu_high_history, i)
+            current_low = array.get(zhongshu_low_history, i)
+            prev_high = array.get(zhongshu_high_history, i - 1)
+            prev_low = array.get(zhongshu_low_history, i - 1)
+            
+            // 如果当前中枢的低点高于前一个中枢的低点，计为上涨中枢
+            if current_low > prev_low
+                count := count + 1
+    count
+
+// 计算最近连续的同向中枢数量（用于一买一卖判断）
+count_consecutive_trend_zhongshu(is_downtrend) =>
+    count = 0
+    size = array.size(zhongshu_high_history)
+    if size >= 2
+        // 从最新的中枢开始往前数，检查连续的趋势
+        count := 1  // 从1开始，代表最新的中枢
+        for i = size - 1 to 1
+            if i <= 0
+                break
+                
+            current_high = array.get(zhongshu_high_history, i)
+            current_low = array.get(zhongshu_low_history, i)
+            prev_high = array.get(zhongshu_high_history, i - 1)
+            prev_low = array.get(zhongshu_low_history, i - 1)
+            
+            // 检查趋势方向
+            if is_downtrend
+                // 下跌趋势：当前中枢高点低于前一个
+                if current_high < prev_high
+                    count := count + 1
+                else
+                    break  // 趋势改变，停止计数
+            else
+                // 上涨趋势：当前中枢低点高于前一个
+                if current_low > prev_low
+                    count := count + 1
+                else
+                    break  // 趋势改变，停止计数
+    else if size == 1
+        count := 1  // 只有一个中枢
+    count
+
+// 更新最后一个中枢
+if is_new_zhongshu
+    last_zhongshu_high := zhongshu_high
+    last_zhongshu_low := zhongshu_low
+    last_zhongshu_end := zhongshu_end
+    
+    // 判断中枢趋势类型
+    zhongshu_trend = 0  // 默认为震荡
+    
+    // 比较中枢形成前后的价格位置来判断趋势
+    if array.size(zhongshu_high_history) > 0
+        // 获取前一个中枢
+        prev_zhongshu_high = array.get(zhongshu_high_history, array.size(zhongshu_high_history) - 1)
+        prev_zhongshu_low = array.get(zhongshu_low_history, array.size(zhongshu_low_history) - 1)
+        
+        // 判断新中枢相对于前一个中枢的位置
+        if zhongshu_low > prev_zhongshu_high
+            zhongshu_trend := 1  // 上涨趋势
+        else if zhongshu_high < prev_zhongshu_low
+            zhongshu_trend := -1  // 下跌趋势
+    else
+        // 如果是第一个中枢，根据中枢前后价格判断
+        price_before = close[zhongshu_end - zhongshu_start]
+        price_after = close
+        if price_after > zhongshu_high and price_after > price_before
+            zhongshu_trend := 1  // 上涨趋势
+        else if price_after < zhongshu_low and price_after < price_before
+            zhongshu_trend := -1  // 下跌趋势
+    
+    // 存储中枢历史
+    array.push(zhongshu_high_history, zhongshu_high)
+    array.push(zhongshu_low_history, zhongshu_low)
+    array.push(zhongshu_start_history, zhongshu_start)
+    array.push(zhongshu_end_history, zhongshu_end)
+    array.push(zhongshu_trend_history, zhongshu_trend)
+    
+    // 限制数组大小
+    if array.size(zhongshu_high_history) > 50
+        array.shift(zhongshu_high_history)
+        array.shift(zhongshu_low_history)
+        array.shift(zhongshu_start_history)
+        array.shift(zhongshu_end_history)
+        array.shift(zhongshu_trend_history)
+
+// 统计上涨趋势中枢数量
+count_uptrend_zhongshu() =>
+    count = 0
+    if array.size(zhongshu_trend_history) > 0
+        for i = 0 to array.size(zhongshu_trend_history) - 1
+            if array.get(zhongshu_trend_history, i) == 1
+                count += 1
+    count
+
+// 统计下跌趋势中枢数量
+count_downtrend_zhongshu() =>
+    count = 0
+    if array.size(zhongshu_trend_history) > 0
+        for i = 0 to array.size(zhongshu_trend_history) - 1
+            if array.get(zhongshu_trend_history, i) == -1
+                count += 1
+    count
+
+// 判断趋势 - 跌破中枢后保持下跌状态
+if not na(last_zhongshu_low) and not na(last_zhongshu_high)
+    // 一旦跌破中枢就进入下跌趋势
+    if low < last_zhongshu_low and not in_downtrend
+        in_downtrend := true
+        in_uptrend := false
+    // 一旦突破中枢就进入上涨趋势
+    else if high > last_zhongshu_high and not in_uptrend
+        in_uptrend := true
+        in_downtrend := false
+
+// 第一类买点跟踪变量
+var int first_buy_bar = 0
+var float first_buy_price = na
+var bool waiting_for_second_buy = false
+var int second_buy_count = 0
+var bool first_buy_validated = false
+var bool first_sell_validated = false
+
+// 声明所有买卖信号变量
+first_buy = false
+first_sell = false
+second_buy = false
+second_sell = false
+third_buy = false
+third_sell = false
+
+// 第一类买点：下跌趋势中，背驰点（不需要分型）
+current_bi_start = get_current_bi_start()
+var float first_buy_stop_loss = na
+
+// 更严格的背驰检测函数
+check_strict_divergence(is_bottom) =>
+    lookback = 30
+    
+    // 价格条件
+    if is_bottom
+        price_new_low = low <= ta.lowest(low, lookback)[1]
+        
+        // MACD背离：价格创新低但MACD不创新低
+        macd_higher_low = macd_histogram > ta.lowest(macd_histogram, lookback)[1]
+        macd_divergence = price_new_low and macd_higher_low and macd_histogram < 0
+        
+        // MACD线背离
+        macd_line_higher = macd_line > ta.lowest(macd_line, lookback)[1]
+        macd_line_div = price_new_low and macd_line_higher
+        
+        // 动量减弱：MACD柱状图向上（负值变小，向0靠近）
+        momentum_weakening = false
+        if macd_histogram < 0  // 确保在负值区域
+            // 检查最近几根K线是否呈上升趋势（负值变小）
+            momentum_weakening := macd_histogram > macd_histogram[1] or macd_histogram > macd_histogram[2]
+        
+        // 放宽条件：价格新低 + (MACD背离或动量减弱)
+        strict_div = price_new_low and (macd_divergence or macd_line_div or momentum_weakening)
+        strict_div
+    else
+        price_new_high = high >= ta.highest(high, lookback)[1]
+        
+        // MACD背离：价格创新高但MACD不创新高
+        macd_lower_high = macd_histogram < ta.highest(macd_histogram, lookback)[1]
+        macd_divergence = price_new_high and macd_lower_high and macd_histogram > 0
+        
+        // MACD线背离
+        macd_line_lower = macd_line < ta.highest(macd_line, lookback)[1]
+        macd_line_div = price_new_high and macd_line_lower
+        
+        // 动量减弱：MACD柱状图向下（正值变小，向0靠近）
+        momentum_weakening = false
+        if macd_histogram > 0  // 确保在正值区域
+            // 检查最近几根K线是否呈下降趋势（正值变小）
+            momentum_weakening := macd_histogram < macd_histogram[1] or macd_histogram < macd_histogram[2]
+        
+        // 放宽条件：价格新高 + (MACD背离或动量减弱)
+        strict_div = price_new_high and (macd_divergence or macd_line_div or momentum_weakening)
+        strict_div
+
+// 调试变量
+check_buy_conditions = false
+strict_divergence_check = false
+simple_divergence_check = false
+
+// 新的一买逻辑：背驰 + 之前有2个或以上下跌中枢（不需要分型）
+if bar_index > 20  // 确保有足够的历史数据
+    // 检查是否距离上一个买点太近（至少间隔20根K线）
+    can_place_buy = bar_index - last_buy_bar_global > 20
+    
+    // 计算连续下跌中枢数量
+    consecutive_down_zhongshu = count_consecutive_trend_zhongshu(true)
+    
+    // 放宽下跌趋势的判断：价格接近或低于最后一个中枢
+    is_in_downtrend = not na(last_zhongshu_low) and close <= last_zhongshu_high
+    
+    // 检查是否有足够的下跌中枢（使用总的下跌中枢数）
+    total_down_zhongshu = count_downtrend_zhongshu()
+    
+    // 新的一买条件：
+    // 1. 严格背离（不需要分型）
+    // 2. 价格在中枢附近或以下
+    // 3. 之前至少有2个下跌中枢（连续或总计）
+    
+    check_buy_conditions := can_place_buy and is_in_downtrend and (consecutive_down_zhongshu >= 1 or total_down_zhongshu >= 1)
+    
+    if check_buy_conditions  // 暂时降低要求以调试
+        // 使用更严格的背离检测
+        strict_divergence = check_strict_divergence(true)
+        strict_divergence_check := strict_divergence
+        
+        // 简单背离：MACD在负值区域开始上升 + 价格接近近期低点
+        simple_divergence = macd_histogram < 0 and macd_histogram > macd_histogram[1] and 
+                           low <= ta.lowest(low, 20) * 1.02
+        simple_divergence_check := simple_divergence
+        
+        if strict_divergence or simple_divergence
+            first_buy := true
+            first_buy_bar := bar_index
+            first_buy_price := low  // 当前K线的低点
+            first_buy_stop_loss := low  // 止损位在信号K线的最低点
+            waiting_for_second_buy := true
+            second_buy_count := 0
+            last_bi_with_buy := bar_index  // 记录当前笔有买点
+            last_buy_bar_global := bar_index  // 更新全局买点位置
+
+// 重置验证状态当有新的买卖点
+if first_buy
+    first_buy_validated := false
+if first_sell
+    first_sell_validated := false
+
+// 第二类买点：第一类买点后的底分型，且为更高的低点（higher low）
+if fractal_low and bar_index - first_buy_bar > 5 and bar_index - first_buy_bar < 50
+    // 检查当前笔内是否已有买点
+    bi_has_buy = last_bi_with_buy >= current_bi_start
+    
+    // 检查是否是更高的低点（相对于一买或之前的低点）
+    is_higher_low = not na(first_buy_price) and p_low_3 > first_buy_price
+    
+    // 简化的二买条件：
+    // 1. 底分型
+    // 2. 在一买之后不久（5-50根K线）
+    // 3. 形成更高的低点
+    // 4. 当前笔内还没有买点
+    
+    if is_higher_low and not bi_has_buy and second_buy_count < 2
+        second_buy := true
+        second_buy_count := second_buy_count + 1
+        if second_buy_count >= 2
+            waiting_for_second_buy := false
+        last_bi_with_buy := bar_index  // 记录当前笔有买点
+
+// 第三类买点：向上离开中枢后回踩不进入中枢的底分型
+var bool broken_above_zhongshu = false
+var float zhongshu_zg = na
+
+if not na(last_zhongshu_high) and high > last_zhongshu_high * 1.01 and not broken_above_zhongshu
+    broken_above_zhongshu := true
+    zhongshu_zg := last_zhongshu_high
+    
+if broken_above_zhongshu and fractal_low and bar_index - last_zhongshu_end > 5
+    // 检查当前笔内是否已有买点
+    bi_has_buy = last_bi_with_buy >= current_bi_start
+    
+    // 回踩不破中枢高点(ZG)
+    if low[3] > zhongshu_zg * 0.99 and not bi_has_buy
+        third_buy := true
+        broken_above_zhongshu := false
+        last_bi_with_buy := bar_index  // 记录当前笔有买点
+
+// 第一类卖点跟踪变量
+var int first_sell_bar = 0
+var float first_sell_price = na
+var bool waiting_for_second_sell = false
+var float first_sell_stop_loss = na
+
+// 第一类卖点：上涨趋势中，背驰点（不需要分型）
+// 新的一卖逻辑：背驰 + 之前有2个或以上上涨中枢（不需要分型）
+if bar_index > 20  // 确保有足够的历史数据
+    // 检查是否距离上一个卖点太近（至少间隔20根K线）
+    can_place_sell = bar_index - last_sell_bar_global > 20
+    
+    // 计算连续上涨中枢数量
+    consecutive_up_zhongshu = count_consecutive_trend_zhongshu(false)
+    
+    // 放宽上涨趋势的判断：价格接近或高于最后一个中枢
+    is_in_uptrend = not na(last_zhongshu_high) and close >= last_zhongshu_low
+    
+    // 检查是否有足够的上涨中枢（使用总的上涨中枢数）
+    total_up_zhongshu = count_uptrend_zhongshu()
+    
+    // 新的一卖条件：
+    // 1. 严格背离（不需要分型）
+    // 2. 价格在中枢附近或以上
+    // 3. 之前至少有2个上涨中枢（连续或总计）
+    
+    if can_place_sell and is_in_uptrend and (consecutive_up_zhongshu >= 1 or total_up_zhongshu >= 1)  // 暂时降低要求以调试
+        // 使用更严格的背离检测
+        strict_divergence = check_strict_divergence(false)
+        
+        // 简单背离：MACD在正值区域开始下降 + 价格接近近期高点
+        simple_divergence = macd_histogram > 0 and macd_histogram < macd_histogram[1] and 
+                           high >= ta.highest(high, 20) * 0.98
+        
+        if strict_divergence or simple_divergence
+            first_sell := true
+            first_sell_bar := bar_index
+            first_sell_price := high  // 当前K线的高点
+            first_sell_stop_loss := high  // 止损位在信号K线的最高点
+            waiting_for_second_sell := true
+            last_bi_with_sell := bar_index  // 记录当前笔有卖点
+            last_sell_bar_global := bar_index  // 更新全局卖点位置
+
+// 第二类卖点：第一类卖点后回抽中枢不进入的顶分型
+if waiting_for_second_sell and fractal_high and bar_index - first_sell_bar > 5
+    // 检查当前笔内是否已有卖点
+    bi_has_sell = last_bi_with_sell >= current_bi_start
+    
+    // 检查是否回抽到中枢附近但不进入
+    is_near_zhongshu = high[3] <= last_zhongshu_high * 1.02 and high[3] >= last_zhongshu_low
+    not_above_first_sell = high[3] <= first_sell_price * 1.02
+    
+    if is_near_zhongshu and not_above_first_sell and bar_index - first_sell_bar < 50 and not bi_has_sell
+        second_sell := true
+        waiting_for_second_sell := false
+        last_bi_with_sell := bar_index  // 记录当前笔有卖点
+
+// 第三类卖点：向下离开中枢后反弹不进入中枢的顶分型
+var bool broken_below_zhongshu = false
+var float zhongshu_zd = na
+
+if not na(last_zhongshu_low) and low < last_zhongshu_low * 0.99 and not broken_below_zhongshu
+    broken_below_zhongshu := true
+    zhongshu_zd := last_zhongshu_low
+    
+if broken_below_zhongshu and fractal_high and bar_index - last_zhongshu_end > 5
+    // 检查当前笔内是否已有卖点
+    bi_has_sell = last_bi_with_sell >= current_bi_start
+    
+    // 反弹不破中枢低点(ZD)
+    if high[3] < zhongshu_zd * 1.01 and not bi_has_sell
+        third_sell := true
+        broken_below_zhongshu := false
+        last_bi_with_sell := bar_index  // 记录当前笔有卖点
+
+// ================== 视觉化绘制 VISUAL PLOTTING ==================
+
+// 绘制移动平均线
+plot(short_ma, "短期均线", color=color.new(color_ma_short, 30), linewidth=2)
+plot(long_ma, "长期均线", color=color.new(color_ma_long, 30), linewidth=2)
+
+// 绘制分型 - 使用小点标记（标记在K2的高/低点）
+// 需要计算从当前bar到分型bar的偏移
+fractal_high_offset = 0
+fractal_low_offset = 0
+if fractal_high and not na(p_bar_3)
+    fractal_high_offset := bar_index - int(p_bar_3)
+if fractal_low and not na(p_bar_3)
+    fractal_low_offset := bar_index - int(p_bar_3)
+
+plotshape(show_fractal and fractal_high and fractal_high_offset <= 10, "顶分型", shape.circle, location.abovebar, 
+          color=color_fractal_top, size=size.tiny, offset=-fractal_high_offset)
+plotshape(show_fractal and fractal_low and fractal_low_offset <= 10, "底分型", shape.circle, location.belowbar, 
+          color=color_fractal_bottom, size=size.tiny, offset=-fractal_low_offset)
+
+// 绘制均线之吻 - 已禁用
+// plotshape(show_ma_kiss and flying_kiss, "飞吻", shape.diamond, location.abovebar, 
+//           color=color.blue, size=size.tiny, text="飞")
+// plotshape(show_ma_kiss and lip_kiss, "唇吻", shape.circle, location.abovebar, 
+//           color=color.orange, size=size.tiny, text="唇")
+// plotshape(show_ma_kiss and wet_kiss, "湿吻", shape.xcross, location.abovebar, 
+//           color=color.purple, size=size.small, text="湿")
+
+// 用于跟踪信号验证
+var int validation_bars = 10  // 验证期为10根K线
+
+// 检查买卖点是否被后续分型验证
+if first_buy_bar > 0 and bar_index - first_buy_bar <= validation_bars and not first_buy_validated
+    // 检查是否形成了底分型
+    if fractal_low
+        first_buy_validated := true
+
+if first_sell_bar > 0 and bar_index - first_sell_bar <= validation_bars and not first_sell_validated
+    // 检查是否形成了顶分型
+    if fractal_high
+        first_sell_validated := true
+
+// 调试背景色
+bgcolor(show_debug_colors and check_buy_conditions ? color.new(color.blue, 95) : na, title="买入条件满足")
+bgcolor(show_debug_colors and strict_divergence_check ? color.new(color.green, 90) : na, title="严格背离")
+bgcolor(show_debug_colors and simple_divergence_check ? color.new(color.lime, 90) : na, title="简单背离")
+
+// 绘制买卖点（带验证状态）
+buy1_color = first_buy_validated ? color_buy1 : color.yellow
+sell1_color = first_sell_validated ? color_sell1 : color.orange
+
+plotshape(show_buy_sell and first_buy, "一买", shape.triangleup, location.belowbar, 
+          color=color.new(buy1_color, 0), size=size.small, text="①买")
+
+// 绘制止损线
+if not na(first_buy_stop_loss) and bar_index - first_buy_bar < 50
+    line.new(first_buy_bar, first_buy_stop_loss, bar_index, first_buy_stop_loss, 
+             color=color.new(color_stop_loss, 50), style=line.style_dashed, width=1)
+
+if not na(first_sell_stop_loss) and bar_index - first_sell_bar < 50
+    line.new(first_sell_bar, first_sell_stop_loss, bar_index, first_sell_stop_loss, 
+             color=color.new(color_stop_loss, 50), style=line.style_dashed, width=1)
+
+// 显示信息面板
+if barstate.islast and show_info_panel
+    dt_count = count_downtrend_zhongshu()
+    ut_count = count_uptrend_zhongshu()
+    total_zh = array.size(zhongshu_high_history)
+    has_bot_div = bottom_divergence ? "是" : "否"
+    has_top_div = top_divergence ? "是" : "否"
+    
+    // 基本信息面板内容
+    info_text = "总中枢数: " + str.tostring(total_zh) + "\n下跌中枢: " + str.tostring(dt_count) + "\n上涨中枢: " + str.tostring(ut_count) + "\n底背驰: " + has_bot_div + "\n顶背驰: " + has_top_div
+    
+    // 如果有最近的中枢，显示价格
+    if total_zh >= 1
+        last_high = array.get(zhongshu_high_history, total_zh - 1)
+        last_low = array.get(zhongshu_low_history, total_zh - 1)
+        info_text := info_text + "\n最新中枢: " + str.tostring(last_low, "#.##") + " - " + str.tostring(last_high, "#.##")
+    
+    label.new(bar_index, high * 1.05, info_text, color=color.gray, textcolor=color.white, style=label.style_label_down, size=size.small)
+
+// 显示调试面板
+if barstate.islast and show_debug_panel
+    // 调试最近的中枢对比
+    debug_recent = ""
+    total_zh = array.size(zhongshu_high_history)
+    if total_zh >= 2
+        last_high = array.get(zhongshu_high_history, total_zh - 1)
+        last_low = array.get(zhongshu_low_history, total_zh - 1)
+        prev_high = array.get(zhongshu_high_history, total_zh - 2)
+        prev_low = array.get(zhongshu_low_history, total_zh - 2)
+        debug_recent := "最新中枢: H=" + str.tostring(last_high, "#.##") + " L=" + str.tostring(last_low, "#.##") + "\n前一中枢: H=" + str.tostring(prev_high, "#.##") + " L=" + str.tostring(prev_low, "#.##")
+    
+    // 调试买卖点条件
+    cons_down = count_consecutive_trend_zhongshu(true)
+    cons_up = count_consecutive_trend_zhongshu(false)
+    is_down = not na(last_zhongshu_low) and close < last_zhongshu_low
+    is_up = not na(last_zhongshu_high) and close > last_zhongshu_high
+    
+    // 检查最近是否有分型
+    recent_frac_low = 0
+    recent_frac_high = 0
+    for i = 0 to 20
+        if fractal_low[i]
+            recent_frac_low := recent_frac_low + 1
+        if fractal_high[i]
+            recent_frac_high := recent_frac_high + 1
+    
+    // 检查MACD状态
+    macd_status = macd_histogram < 0 ? "负" : "正"
+    macd_trend = macd_histogram > macd_histogram[1] ? "增强" : "减弱"
+    
+    // 调试一买条件
+    price_new_low_debug = low <= ta.lowest(low, 30)[1]
+    strict_div_debug = check_strict_divergence(true)
+    trend_ok = not na(last_zhongshu_low) and close <= last_zhongshu_high
+    zhongshu_ok = (cons_down >= 2 or count_downtrend_zhongshu() >= 2)
+    
+    debug_text = "【调试信息】\n连续下跌: " + str.tostring(cons_down) + "\n连续上涨: " + str.tostring(cons_up) + "\n下跌趋势: " + (is_down ? "是" : "否") + "\n上涨趋势: " + (is_up ? "是" : "否") + "\n近期底分型: " + str.tostring(recent_frac_low) + "\n近期顶分型: " + str.tostring(recent_frac_high) + "\nMACD: " + macd_status + "/" + macd_trend + "\n价格新低: " + (price_new_low_debug ? "是" : "否") + "\n严格背离: " + (strict_div_debug ? "是" : "否") + "\n趋势OK: " + (trend_ok ? "是" : "否") + "\n中枢OK: " + (zhongshu_ok ? "是" : "否")
+    
+    if debug_recent != ""
+        debug_text := debug_text + "\n" + debug_recent
+        
+    // 将调试面板放在左边，避免与信息面板重叠
+    label.new(bar_index - 20, high * 1.05, debug_text, color=color.blue, textcolor=color.white, style=label.style_label_down, size=size.small)
+
+plotshape(show_buy_sell and second_buy, "二买", shape.triangleup, location.belowbar, 
+          color=color.new(color_buy2, 0), size=size.small, offset=-fractal_low_offset, text="②买")
+
+plotshape(show_buy_sell and third_buy, "三买", shape.triangleup, location.belowbar, 
+          color=color.new(color_buy3, 0), size=size.small, offset=-fractal_low_offset, text="③买")
+
+plotshape(show_buy_sell and first_sell, "一卖", shape.triangledown, location.abovebar, 
+          color=color.new(sell1_color, 0), size=size.small, text="①卖")
+
+plotshape(show_buy_sell and second_sell, "二卖", shape.triangledown, location.abovebar, 
+          color=color.new(color_sell2, 0), size=size.small, offset=-fractal_high_offset, text="②卖")
+
+plotshape(show_buy_sell and third_sell, "三卖", shape.triangledown, location.abovebar, 
+          color=color.new(color_sell3, 0), size=size.small, offset=-fractal_high_offset, text="③卖")
+
+// 绘制背驰信号
+plotshape(show_divergence and bottom_divergence, "底背驰", shape.triangleup, location.belowbar, 
+          color=color.new(color_divergence_bull, 0), size=size.small, text="底背驰\nBull Div")
+plotshape(show_divergence and top_divergence, "顶背驰", shape.triangledown, location.abovebar, 
+          color=color.new(color_divergence_bear, 0), size=size.small, text="顶背驰\nBear Div")
+
+// 趋势背景色
+trend_color = trend_state == 1 ? color.new(color.green, 97) : 
+              trend_state == -1 ? color.new(color.red, 97) : 
+              color.new(color.gray, 97)
+bgcolor(trend_color, title="趋势背景")
+
+// 调试标签 - 显示当前状态
+if barstate.islast and show_info_panel
+    debug_text = "趋势: " + (in_downtrend ? "下跌" : in_uptrend ? "上涨" : "无") + "\n"
+    debug_text := debug_text + "最后中枢: " + (na(last_zhongshu_low) ? "无" : str.tostring(last_zhongshu_low, "#.##") + "-" + str.tostring(last_zhongshu_high, "#.##"))
+    label.new(bar_index, high * 1.02, debug_text, color=color.blue, textcolor=color.white, style=label.style_label_down, size=size.small)
+
+// ================== 策略逻辑和风险管理 STRATEGY LOGIC & RISK MANAGEMENT ==================
+var float entry_price = na
+var float stop_loss = na
+var float take_profit = na
+var string position_type = ""
+var int entry_bar = na
+
+strong_signal_condition = false
+long_condition = first_buy or second_buy or third_buy
+short_condition = first_sell or third_sell
+
+close_long = first_sell or third_sell or (not na(stop_loss) and low <= stop_loss) or (not na(take_profit) and high >= take_profit)
+close_short = first_buy or second_buy or third_buy or (not na(stop_loss) and high >= stop_loss) or (not na(take_profit) and low <= take_profit)
+
+if long_condition and na(entry_price)
+    entry_price := close
+    entry_bar := bar_index
+    position_type := "LONG"
+    stop_loss := entry_price * 0.95
+    take_profit := entry_price * (1 + 0.05 * risk_reward_ratio)
+    
+if short_condition and na(entry_price)
+    entry_price := close
+    entry_bar := bar_index
+    position_type := "SHORT"
+    stop_loss := entry_price * 1.05
+    take_profit := entry_price * (1 - 0.05 * risk_reward_ratio)
+
+if close_long and position_type == "LONG" and not na(entry_price)
+    profit_loss = (close - entry_price) / entry_price * 100
+    position_type := ""
+    entry_price := na
+    stop_loss := na
+    take_profit := na
+    
+if close_short and position_type == "SHORT" and not na(entry_price)
+    profit_loss = (entry_price - close) / entry_price * 100
+    position_type := ""
+    entry_price := na
+    stop_loss := na
+    take_profit := na
+
+// 绘制持仓信息 (disabled to reduce lines)
+// if not na(entry_price) and not na(entry_bar)
+//     line.new(entry_bar, entry_price, bar_index, entry_price, 
+//              color=position_type == "LONG" ? color.green : color.red, 
+//              width=2, style=line.style_dashed, extend=extend.right)
+//     
+//     if not na(stop_loss)
+//         line.new(entry_bar, stop_loss, bar_index, stop_loss, 
+//                  color=color.red, width=1, style=line.style_dotted, extend=extend.right)
+//     
+//     if not na(take_profit)
+//         line.new(entry_bar, take_profit, bar_index, take_profit, 
+//                  color=color.green, width=1, style=line.style_dotted, extend=extend.right)
+
+// ================== 信息面板 INFORMATION PANEL ==================
+// Get panel position
+get_panel_position(pos_string) =>
+    if pos_string == "top_left"
+        position.top_left
+    else if pos_string == "bottom_right"
+        position.bottom_right
+    else if pos_string == "bottom_left"
+        position.bottom_left
+    else
+        position.top_right
+
+if barstate.islast and show_info_panel
+    var table info_table = table.new(get_panel_position(panel_position), 3, 15, 
+                                     bgcolor=color.new(color.white, 5), 
+                                     border_width=1, 
+                                     border_color=color.new(color.gray, 30))
+    
+    // Header with better styling
+    table.merge_cells(info_table, 0, 0, 2, 0)
+    table.cell(info_table, 0, 0, "缠论策略面板 Chan Theory Panel", 
+               text_color=color.white, bgcolor=color.new(color.blue, 0), 
+               text_size=size.normal, text_halign=text.align_center)
+    
+    // === MARKET OVERVIEW SECTION ===
+    row_num = 1
+    table.merge_cells(info_table, 0, row_num, 2, row_num)
+    table.cell(info_table, 0, row_num, "市场概览 Market Overview", 
+               text_color=color.white, bgcolor=color.new(color.gray, 30), 
+               text_size=size.small, text_halign=text.align_center)
+    
+    // Trend State
+    row_num += 1
+    trend_text = trend_state == 1 ? "上涨 Uptrend" : trend_state == -1 ? "下跌 Downtrend" : "盘整 Sideways"
+    trend_color_cell = trend_state == 1 ? color.new(color.green, 0) : trend_state == -1 ? color.new(color.red, 0) : color.new(color.yellow, 0)
+    table.cell(info_table, 0, row_num, "趋势状态", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Trend", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, trend_text, text_color=color.white, bgcolor=trend_color_cell, text_size=size.small)
+    
+    // MA Status
+    row_num += 1
+    ma_text = short_ma > long_ma ? "多头 Bull" : "空头 Bear"
+    ma_color = short_ma > long_ma ? color.new(color.green, 20) : color.new(color.red, 20)
+    table.cell(info_table, 0, row_num, "均线状态", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "MA Status", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, ma_text, text_color=color.black, bgcolor=ma_color, text_size=size.small)
+    
+    // MACD Status
+    row_num += 1
+    macd_text = macd_line > 0 ? "零轴上 Above" : "零轴下 Below"
+    macd_color = macd_line > 0 ? color.new(color.green, 20) : color.new(color.red, 20)
+    table.cell(info_table, 0, row_num, "MACD状态", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "MACD", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, macd_text, text_color=color.black, bgcolor=macd_color, text_size=size.small)
+    
+    // Zhongshu Status
+    row_num += 1
+    up_count = count_uptrend_zhongshu()
+    down_count = count_downtrend_zhongshu()
+    neutral_count = array.size(zhongshu_high_history) - up_count - down_count
+    hub_text = "↑" + str.tostring(up_count) + " ↓" + str.tostring(down_count) + " →" + str.tostring(neutral_count)
+    table.cell(info_table, 0, row_num, "中枢统计", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Hubs", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, hub_text, text_color=color.black, text_size=size.small)
+    
+    // === SIGNAL SECTION ===
+    row_num += 1
+    table.merge_cells(info_table, 0, row_num, 2, row_num)
+    table.cell(info_table, 0, row_num, "交易信号 Trading Signals", 
+               text_color=color.white, bgcolor=color.new(color.gray, 30), 
+               text_size=size.small, text_halign=text.align_center)
+    
+    // Latest Signal
+    row_num += 1
+    signal_text = first_buy ? "一买 Buy①" : second_buy ? "二买 Buy②" : third_buy ? "三买 Buy③" : 
+                  first_sell ? "一卖 Sell①" : second_sell ? "二卖 Sell②" : third_sell ? "三卖 Sell③" : "无 None"
+    signal_color = (first_buy or second_buy or third_buy) ? color.new(color.lime, 0) : 
+                   (first_sell or second_sell or third_sell) ? color.new(color.red, 0) : color.new(color.gray, 20)
+    table.cell(info_table, 0, row_num, "最新信号", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Signal", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, signal_text, text_color=color.white, bgcolor=signal_color, text_size=size.small)
+    
+    // Divergence Signal
+    row_num += 1
+    div_text = top_divergence ? "顶背驰 Bear" : bottom_divergence ? "底背驰 Bull" : "无 None"
+    div_color = top_divergence ? color.new(color.red, 20) : bottom_divergence ? color.new(color.green, 20) : color.new(color.gray, 20)
+    table.cell(info_table, 0, row_num, "背驰信号", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Divergence", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, div_text, text_color=color.black, bgcolor=div_color, text_size=size.small)
+    
+    // === POSITION SECTION ===
+    row_num += 1
+    table.merge_cells(info_table, 0, row_num, 2, row_num)
+    table.cell(info_table, 0, row_num, "持仓管理 Position Management", 
+               text_color=color.white, bgcolor=color.new(color.gray, 30), 
+               text_size=size.small, text_halign=text.align_center)
+    
+    // Current Position
+    row_num += 1
+    position_text = na(entry_price) ? "空仓 No Position" : position_type
+    pos_color = na(entry_price) ? color.new(color.gray, 20) : position_type == "LONG" ? color.new(color.green, 20) : color.new(color.red, 20)
+    table.cell(info_table, 0, row_num, "当前仓位", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Position", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, position_text, text_color=color.black, bgcolor=pos_color, text_size=size.small)
+    
+    // Entry Price
+    row_num += 1
+    entry_text = na(entry_price) ? "-" : str.tostring(entry_price, "#.##")
+    table.cell(info_table, 0, row_num, "入场价格", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Entry", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, entry_text, text_color=color.black, text_size=size.small)
+    
+    // Stop Loss
+    row_num += 1
+    sl_text = na(stop_loss) ? "-" : str.tostring(stop_loss, "#.##")
+    table.cell(info_table, 0, row_num, "止损价格", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Stop Loss", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, sl_text, text_color=color.red, text_size=size.small)
+    
+    // Take Profit
+    row_num += 1
+    tp_text = na(take_profit) ? "-" : str.tostring(take_profit, "#.##")
+    table.cell(info_table, 0, row_num, "止盈价格", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Take Profit", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, tp_text, text_color=color.green, text_size=size.small)
+    
+    // Risk/Reward Ratio
+    row_num += 1
+    table.cell(info_table, 0, row_num, "风险收益比", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 1, row_num, "Risk/Reward", text_color=color.black, text_size=size.small)
+    table.cell(info_table, 2, row_num, str.tostring(risk_reward_ratio, "#.#") + ":1", text_color=color.black, text_size=size.small)
+
+// ================== 警报设置 ALERT SETUP ==================
+alertcondition(first_buy, "第一类买点", "缠论信号：第一类买点出现！Chan Theory: First Buy Point!")
+alertcondition(second_buy, "第二类买点", "缠论信号：第二类买点出现！Chan Theory: Second Buy Point!")
+alertcondition(third_buy, "第三类买点", "缠论信号：第三类买点出现！Chan Theory: Third Buy Point!")
+alertcondition(first_sell, "第一类卖点", "缠论信号：第一类卖点出现！Chan Theory: First Sell Point!")
+alertcondition(third_sell, "第三类卖点", "缠论信号：第三类卖点出现！Chan Theory: Third Sell Point!")
+alertcondition(top_divergence, "顶背驰", "缠论信号：顶背驰出现！Chan Theory: Top Divergence!")
+alertcondition(bottom_divergence, "底背驰", "缠论信号：底背驰出现！Chan Theory: Bottom Divergence!")
+alertcondition(wet_kiss, "湿吻信号", "缠论信号：均线湿吻！Chan Theory: MA Wet Kiss!")
+
+// ================== 绩效统计 PERFORMANCE STATISTICS ==================
+var int total_trades = 0
+var int winning_trades = 0
+var float total_profit = 0.0
+
+if (close_long and position_type == "LONG" and not na(entry_price)) or (close_short and position_type == "SHORT" and not na(entry_price))
+    current_profit = position_type == "LONG" ? (close - entry_price) / entry_price : (entry_price - close) / entry_price
+    total_trades := total_trades + 1
+    total_profit := total_profit + current_profit
+    if current_profit > 0
+        winning_trades := winning_trades + 1
+
+if barstate.islast and total_trades > 0
+    var table stats_table = table.new(position.bottom_left, 2, 4, 
+                                      bgcolor=color.new(color.black, 20), 
+                                      border_width=1, 
+                                      border_color=color.gray)
+    
+    win_rate = total_trades > 0 ? winning_trades / total_trades * 100 : 0
+    avg_profit = total_trades > 0 ? total_profit / total_trades * 100 : 0
+    
+    table.cell(stats_table, 0, 0, "交易统计 Trading Stats", text_color=color.white, bgcolor=color.black, text_size=size.small)
+    table.cell(stats_table, 1, 0, "", text_color=color.white, bgcolor=color.black)
+    
+    table.cell(stats_table, 0, 1, "总交易次数 Total Trades", text_color=color.white, text_size=size.small)
+    table.cell(stats_table, 1, 1, str.tostring(total_trades), text_color=color.yellow, text_size=size.small)
+    
+    table.cell(stats_table, 0, 2, "胜率 Win Rate", text_color=color.white, text_size=size.small)
+    table.cell(stats_table, 1, 2, str.tostring(win_rate, "#.#") + "%", text_color=color.lime, text_size=size.small)
+    
+    table.cell(stats_table, 0, 3, "平均收益 Avg Profit", text_color=color.white, text_size=size.small)
+    table.cell(stats_table, 1, 3, str.tostring(avg_profit, "#.##") + "%", 
+               text_color=avg_profit > 0 ? color.lime : color.red, text_size=size.small)
+
+// ================== 高级图形绘制 ADVANCED GRAPHICS ==================
+var line upper_trend_line = na
+var line lower_trend_line = na
+
+if show_trend_lines and array.size(fractal_highs) >= 2 and array.size(fractal_lows) >= 2
+    if trend_state == 1
+        recent_lows = array.slice(fractal_lows, math.max(0, array.size(fractal_lows) - 3))
+        recent_low_bars = array.slice(fractal_low_bars, math.max(0, array.size(fractal_low_bars) - 3))
+        
+        if array.size(recent_lows) >= 2
+            low1 = array.get(recent_lows, array.size(recent_lows) - 2)
+            low2 = array.get(recent_lows, array.size(recent_lows) - 1)
+            bar1 = array.get(recent_low_bars, array.size(recent_low_bars) - 2)
+            bar2 = array.get(recent_low_bars, array.size(recent_low_bars) - 1)
+            
+            if not na(lower_trend_line)
+                line.delete(lower_trend_line)
+            lower_trend_line := line.new(bar1, low1, bar2, low2, color=color.green, width=2, style=line.style_solid, extend=extend.right)
+    
+    else if trend_state == -1
+        recent_highs = array.slice(fractal_highs, math.max(0, array.size(fractal_highs) - 3))
+        recent_high_bars = array.slice(fractal_high_bars, math.max(0, array.size(fractal_high_bars) - 3))
+        
+        if array.size(recent_highs) >= 2
+            high1 = array.get(recent_highs, array.size(recent_highs) - 2)
+            high2 = array.get(recent_highs, array.size(recent_highs) - 1)
+            bar1 = array.get(recent_high_bars, array.size(recent_high_bars) - 2)
+            bar2 = array.get(recent_high_bars, array.size(recent_high_bars) - 1)
+            
+            if not na(upper_trend_line)
+                line.delete(upper_trend_line)
+            upper_trend_line := line.new(bar1, high1, bar2, high2, color=color.red, width=2, style=line.style_solid, extend=extend.right)

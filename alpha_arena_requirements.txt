@@ -1,0 +1,18 @@
+# Alpha Arena Additional Requirements
+
+# AI Model APIs
+httpx>=0.25.0  # For async HTTP requests to AI APIs
+
+# Already in main requirements.txt:
+# fastapi
+# uvicorn
+# websockets
+# ccxt
+# numpy
+
+# If not already installed:
+# fastapi>=0.104.0
+# uvicorn[standard]>=0.24.0
+# websockets>=12.0
+# ccxt>=4.1.0
+# numpy>=1.24.0

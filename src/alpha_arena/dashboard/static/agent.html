@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Portfolio - Alpha Arena</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+            background: #0a0e27;
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px 20px;
+            text-align: center;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        header h1 {
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .back-button {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            color: white;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+
+        .back-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-3px);
+        }
+
+        /* Agent Header */
+        .agent-header {
+            background: #1a1f3a;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .agent-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .agent-name {
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .agent-model {
+            font-size: 1.1em;
+            color: #888;
+        }
+
+        .portfolio-value {
+            text-align: right;
+        }
+
+        .value-label {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .value-amount {
+            font-size: 2.5em;
+            font-weight: 700;
+            color: #00ff88;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: #12172e;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 2em;  /* Increased from 1.5em */
+            font-weight: 600;
+        }
+
+        /* Leverage Badge - Prominent Display */
+        .leverage-badge {
+            font-size: 1.6em;
+            font-weight: 700;
+            color: #ff9500;
+            background: rgba(255, 149, 0, 0.15);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 2px solid #ff9500;
+            display: inline-block;
+            margin-left: 10px;
+        }
+
+        /* Liquidation/Stop-Loss Price */
+        .liquidation-info {
+            background: rgba(255, 68, 68, 0.1);
+            padding: 10px 12px;
+            border-radius: 6px;
+            border-left: 3px solid #ff4444;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .liquidation-price {
+            color: #ff4444;
+            font-weight: 700;
+            font-size: 1.2em;
+        }
+
+        /* Entry Time */
+        .entry-time-display {
+            color: #888;
+            font-size: 0.8em;
+            margin-bottom: 8px;
+            padding: 4px 0;
+        }
+
+        .positive { color: #00ff88; }
+        .negative { color: #ff4444; }
+        .neutral { color: #888; }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* Cycle Summaries */
+        .cycle-summaries {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .summary-item {
+            padding: 15px;
+            margin-bottom: 12px;
+            background: #12172e;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .summary-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .cycle-badge {
+            background: #667eea;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .cycle-time {
+            color: #888;
+            font-size: 0.85em;
+        }
+
+        .summary-text {
+            color: #ddd;
+            line-height: 1.6;
+            font-size: 0.95em;
+        }
+
+        .summary-value {
+            color: #888;
+            font-size: 0.85em;
+            margin-top: 8px;
+        }
+
+        .panel {
+            background: #1a1f3a;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .panel-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        /* Positions */
+        .position-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #12172e;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .position-item.long {
+            border-left-color: #00ff88;
+        }
+
+        .position-item.short {
+            border-left-color: #ff4444;
+        }
+
+        .position-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .position-symbol {
+            font-size: 1.3em;
+            font-weight: 700;
+        }
+
+        .position-direction {
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .position-direction.long {
+            background: #00ff8844;
+            color: #00ff88;
+        }
+
+        .position-direction.short {
+            background: #ff444444;
+            color: #ff4444;
+        }
+
+        .position-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            font-size: 0.9em;
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .detail-label {
+            color: #888;
+        }
+
+        .detail-value {
+            font-weight: 600;
+        }
+
+        .position-pnl {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #2a2f4a;
+            text-align: right;
+            font-size: 1.1em;
+            font-weight: 700;
+        }
+
+        /* Trade History */
+        .trade-history {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .trade-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #12172e;
+            border-radius: 6px;
+            border-left: 3px solid #667eea;
+        }
+
+        .trade-item.long {
+            border-left-color: #00ff88;
+        }
+
+        .trade-item.short {
+            border-left-color: #ff4444;
+        }
+
+        .trade-item.close_long,
+        .trade-item.close_short {
+            border-left-color: #888;
+        }
+
+        .trade-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .trade-action {
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+
+        .trade-action.long {
+            background: #00ff8844;
+            color: #00ff88;
+        }
+
+        .trade-action.short {
+            background: #ff444444;
+            color: #ff4444;
+        }
+
+        .trade-details {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .trade-reason {
+            font-size: 0.85em;
+            color: #888;
+            font-style: italic;
+            margin-top: 5px;
+        }
+
+        /* Empty state */
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+
+        .spinner {
+            border: 3px solid #1a1f3a;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0e27;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        /* Statistics Panel */
+        .statistics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background: #12172e;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #2a2f4a;
+        }
+
+        .stat-box-label {
+            font-size: 0.75em;
+            color: #888;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-box-value {
+            font-size: 1.8em;
+            font-weight: 700;
+        }
+
+        .stat-box-subtitle {
+            font-size: 0.8em;
+            color: #aaa;
+            margin-top: 5px;
+        }
+
+        /* Filter Stats Panel */
+        .filter-trend {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .filter-trend.improving {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+        }
+
+        .filter-trend.warning {
+            background: rgba(255, 149, 0, 0.2);
+            color: #ff9500;
+        }
+
+        .filter-trend.alert {
+            background: rgba(255, 68, 68, 0.2);
+            color: #ff4444;
+        }
+
+        /* Filtered Decisions */
+        .filtered-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #12172e;
+            border-radius: 6px;
+            border-left: 3px solid #ff9500;
+        }
+
+        .filtered-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .filtered-action {
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            background: rgba(255, 149, 0, 0.2);
+            color: #ff9500;
+        }
+
+        .filtered-reason {
+            font-size: 0.85em;
+            color: #ff9500;
+            margin-top: 5px;
+            font-style: italic;
+        }
+
+        /* Responsive */
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            .statistics-grid {
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a href="/" class="back-button">← Back to Arena</a>
+            <h1>🤖 Agent Portfolio</h1>
+        </header>
+
+        <!-- Agent Header -->
+        <div class="agent-header" id="agentHeader">
+            <div class="loading">
+                <div class="spinner"></div>
+                Loading agent data...
+            </div>
+        </div>
+
+        <!-- Trading Statistics -->
+        <div class="panel" style="margin-bottom: 20px;">
+            <div class="panel-title">📊 Trading Statistics</div>
+            <div id="tradingStats">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading statistics...
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Effectiveness -->
+        <div class="panel" style="margin-bottom: 20px;">
+            <div class="panel-title">🎯 Filter Effectiveness (Last 24h)</div>
+            <div id="filterStats">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading filter stats...
+                </div>
+            </div>
+        </div>
+
+        <!-- Filtered Decisions -->
+        <div class="panel" style="margin-bottom: 20px;">
+            <div class="panel-title">⏭️ Filtered Decisions (Rejected Trades)</div>
+            <div class="trade-history" id="filteredDecisions" style="max-height: 400px;">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading filtered decisions...
+                </div>
+            </div>
+        </div>
+
+        <!-- Cycle Summaries -->
+        <div class="panel" style="margin-bottom: 20px;">
+            <div class="panel-title">📋 Cycle Summaries (AI Agent's Thinking)</div>
+            <div class="cycle-summaries" id="cycleSummaries">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading cycle summaries...
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Current Positions -->
+            <div class="panel">
+                <div class="panel-title">📊 Current Positions</div>
+                <div id="positions">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        Loading positions...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trade History -->
+            <div class="panel">
+                <div class="panel-title">📜 Trade History</div>
+                <div class="trade-history" id="tradeHistory">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        Loading trade history...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get agent_id from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const agentId = urlParams.get('id');
+
+        if (!agentId) {
+            window.location.href = '/';
+        }
+
+        // Load agent data
+        async function loadAgentData() {
+            try {
+                // Load agent details (includes statistics)
+                const response = await fetch(`/api/agents/${agentId}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('agentHeader').innerHTML = `
+                        <div class="empty">Agent not found</div>
+                    `;
+                    return;
+                }
+
+                // Load portfolio
+                const portfolioRes = await fetch(`/api/agents/${agentId}/portfolio`);
+                const portfolioData = await portfolioRes.json();
+
+                // Load cycle summaries
+                const reviewsRes = await fetch(`/api/agents/${agentId}/reviews`);
+                const reviewsData = await reviewsRes.json();
+
+                // Load filtered decisions
+                const filteredRes = await fetch(`/api/agents/${agentId}/filtered?limit=20`);
+                const filteredData = await filteredRes.json();
+
+                updateAgentHeader(data, portfolioData);
+                updateTradingStats(data.statistics || {});
+                updateFilterStats(data.statistics || {});
+                updateFilteredDecisions(filteredData.filtered_decisions || []);
+                updateCycleSummaries(reviewsData.reviews || []);
+                updatePositions(portfolioData.positions || []);
+                updateTradeHistory(data.trades || []);
+
+            } catch (error) {
+                console.error('Error loading agent data:', error);
+                document.getElementById('agentHeader').innerHTML = `
+                    <div class="empty">Error loading agent data</div>
+                `;
+            }
+        }
+
+        function updateAgentHeader(data, portfolio) {
+            const performance = data.performance || {};
+            const totalValue = portfolio.total_value || 10000;
+            const returnPct = portfolio.return_pct || 0;
+            const returnClass = returnPct >= 0 ? 'positive' : 'negative';
+
+            document.getElementById('agentHeader').innerHTML = `
+                <div class="agent-title">
+                    <div>
+                        <div class="agent-name">${portfolio.name || 'Unknown Agent'}</div>
+                        <div class="agent-model">${portfolio.model || 'Unknown Model'}</div>
+                    </div>
+                    <div class="portfolio-value">
+                        <div class="value-label">Total Portfolio Value</div>
+                        <div class="value-amount ${returnClass}">
+                            $${totalValue.toLocaleString('en-US', {minimumFractionDigits: 2})}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">CASH BALANCE</div>
+                        <div class="stat-value">
+                            $${(portfolio.cash_balance || 10000).toLocaleString('en-US', {minimumFractionDigits: 2})}
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">TOTAL RETURN</div>
+                        <div class="stat-value ${returnClass}">
+                            ${returnPct >= 0 ? '+' : ''}${returnPct.toFixed(2)}%
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">UNREALIZED P&L</div>
+                        <div class="stat-value ${(portfolio.unrealized_pnl || 0) >= 0 ? 'positive' : 'negative'}">
+                            ${(portfolio.unrealized_pnl || 0) >= 0 ? '+' : ''}$${(portfolio.unrealized_pnl || 0).toLocaleString('en-US', {minimumFractionDigits: 2})}
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">REALIZED P&L</div>
+                        <div class="stat-value ${(portfolio.realized_pnl || 0) >= 0 ? 'positive' : 'negative'}">
+                            ${(portfolio.realized_pnl || 0) >= 0 ? '+' : ''}$${(portfolio.realized_pnl || 0).toLocaleString('en-US', {minimumFractionDigits: 2})}
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">OPEN POSITIONS</div>
+                        <div class="stat-value neutral">
+                            ${(portfolio.positions || []).length}
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">TOTAL TRADES</div>
+                        <div class="stat-value neutral">
+                            ${performance.num_trades || 0}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateTradingStats(stats) {
+            const container = document.getElementById('tradingStats');
+
+            const winRate = stats.win_rate || 0;
+            const profitFactor = stats.profit_factor || 0;
+            const tradesPerDay = stats.trades_per_day || 0;
+            const totalFees = stats.total_fees || 0;
+            const avgWin = stats.avg_win || 0;
+            const avgLoss = stats.avg_loss || 0;
+            const avgLeverage = stats.avg_leverage || 1.0;
+
+            const winRateClass = winRate >= 40 ? 'positive' : winRate >= 30 ? 'neutral' : 'negative';
+            const profitFactorClass = profitFactor >= 1.5 ? 'positive' : profitFactor >= 1.0 ? 'neutral' : 'negative';
+            const tradesPerDayClass = tradesPerDay > 50 ? 'negative' : tradesPerDay > 20 ? 'neutral' : 'positive';
+
+            container.innerHTML = `
+                <div class="statistics-grid">
+                    <div class="stat-box">
+                        <div class="stat-box-label">Win Rate</div>
+                        <div class="stat-box-value ${winRateClass}">${winRate.toFixed(1)}%</div>
+                        <div class="stat-box-subtitle">${stats.winning_trades || 0}W / ${stats.losing_trades || 0}L</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Profit Factor</div>
+                        <div class="stat-box-value ${profitFactorClass}">${profitFactor.toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Wins/Losses Ratio</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Trades/Day</div>
+                        <div class="stat-box-value ${tradesPerDayClass}">${tradesPerDay.toFixed(1)}</div>
+                        <div class="stat-box-subtitle">Total: ${stats.total_trades || 0}</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Total Fees</div>
+                        <div class="stat-box-value negative">$${totalFees.toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Transaction Costs</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Avg Win</div>
+                        <div class="stat-box-value positive">$${avgWin.toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Per Winning Trade</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Avg Loss</div>
+                        <div class="stat-box-value negative">$${avgLoss.toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Per Losing Trade</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Avg Leverage</div>
+                        <div class="stat-box-value neutral">${avgLeverage.toFixed(1)}x</div>
+                        <div class="stat-box-subtitle">Risk Multiplier</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Biggest Win</div>
+                        <div class="stat-box-value positive">$${(stats.biggest_win || 0).toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Best Trade</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateFilterStats(stats) {
+            const container = document.getElementById('filterStats');
+
+            const filterRate = stats.filter_rate || 0;
+            const filteredCount = stats.filtered_count || 0;
+            const executedCount = stats.executed_count || 0;
+            const totalDecisions = stats.total_decisions || 0;
+            const avgConfFiltered = stats.avg_confidence_filtered || 0;
+            const avgConfExecuted = stats.avg_confidence_executed || 0;
+
+            // Determine filter trend
+            let filterTrendClass = 'improving';
+            let filterTrendText = '✓ Good';
+            if (filterRate > 40) {
+                filterTrendClass = 'alert';
+                filterTrendText = '⚠️ High';
+            } else if (filterRate > 25) {
+                filterTrendClass = 'warning';
+                filterTrendText = '⚡ Learning';
+            }
+
+            container.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 15px; background: #12172e; border-radius: 8px;">
+                    <div>
+                        <div style="font-size: 0.9em; color: #888; margin-bottom: 5px;">Filter Rate</div>
+                        <div style="font-size: 2.5em; font-weight: 700; color: ${filterRate > 40 ? '#ff4444' : filterRate > 25 ? '#ff9500' : '#00ff88'};">
+                            ${filterRate.toFixed(1)}%
+                            <span class="filter-trend ${filterTrendClass}">${filterTrendText}</span>
+                        </div>
+                        <div style="font-size: 0.85em; color: #aaa; margin-top: 5px;">
+                            ${filteredCount} filtered / ${totalDecisions} total decisions
+                        </div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.9em; color: #888; margin-bottom: 10px;">AI Learning Progress</div>
+                        <div style="width: 200px; height: 8px; background: #1a1f3a; border-radius: 4px; overflow: hidden;">
+                            <div style="width: ${Math.max(0, 100 - filterRate)}%; height: 100%; background: linear-gradient(90deg, #667eea, #00ff88); transition: width 0.5s;"></div>
+                        </div>
+                        <div style="font-size: 0.75em; color: #888; margin-top: 5px;">
+                            ${filterRate > 40 ? 'Still Learning' : filterRate > 25 ? 'Adapting' : filterRate > 15 ? 'Good Progress' : 'Mastered!'}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="statistics-grid">
+                    <div class="stat-box">
+                        <div class="stat-box-label">Executed Trades</div>
+                        <div class="stat-box-value positive">${executedCount}</div>
+                        <div class="stat-box-subtitle">Passed Filters</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Filtered Trades</div>
+                        <div class="stat-box-value" style="color: #ff9500;">${filteredCount}</div>
+                        <div class="stat-box-subtitle">Rejected</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Conf (Executed)</div>
+                        <div class="stat-box-value positive">${avgConfExecuted.toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Avg Confidence</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-box-label">Conf (Filtered)</div>
+                        <div class="stat-box-value negative">${avgConfFiltered.toFixed(2)}</div>
+                        <div class="stat-box-subtitle">Avg Confidence</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateFilteredDecisions(filtered) {
+            const container = document.getElementById('filteredDecisions');
+
+            if (!filtered || filtered.length === 0) {
+                container.innerHTML = '<div class="empty">No filtered decisions in last 24 hours ✓<br><small style="color: #888;">AI is proposing only high-quality trades!</small></div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(decision => {
+                const timestamp = new Date(decision.timestamp).toLocaleString();
+
+                return `
+                    <div class="filtered-item">
+                        <div class="filtered-header">
+                            <span class="filtered-action">⏭️ FILTERED: ${decision.action} ${decision.symbol}</span>
+                            <span style="color: #666; font-size: 0.85em;">${timestamp}</span>
+                        </div>
+                        <div class="trade-details">
+                            Amount: ${decision.amount.toFixed(6)} ${decision.symbol}
+                            <br>
+                            <strong>Confidence:</strong> ${decision.confidence.toFixed(2)}
+                        </div>
+                        <div class="filtered-reason">
+                            ⚠️ ${decision.filter_reason}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCycleSummaries(reviews) {
+            const container = document.getElementById('cycleSummaries');
+
+            if (!reviews || reviews.length === 0) {
+                container.innerHTML = '<div class="empty">No cycle summaries yet</div>';
+                return;
+            }
+
+            container.innerHTML = reviews.map(review => {
+                const timestamp = new Date(review.timestamp).toLocaleString();
+                const valueClass = (review.portfolio_value || 10000) >= 10000 ? 'positive' : 'negative';
+
+                return `
+                    <div class="summary-item">
+                        <div class="summary-header">
+                            <span class="cycle-badge">Cycle #${review.cycle_number || '?'}</span>
+                            <span class="cycle-time">${timestamp}</span>
+                        </div>
+                        <div class="summary-text">${review.review_text}</div>
+                        <div class="summary-value ${valueClass}">
+                            Portfolio Value: $${(review.portfolio_value || 10000).toLocaleString('en-US', {minimumFractionDigits: 2})}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updatePositions(positions) {
+            const container = document.getElementById('positions');
+
+            if (!positions || positions.length === 0) {
+                container.innerHTML = '<div class="empty">No open positions</div>';
+                return;
+            }
+
+            container.innerHTML = positions.map(pos => {
+                const directionClass = pos.direction.toLowerCase();
+                const directionIcon = pos.direction === 'LONG' ? '📈' : '📉';
+                const pnlClass = (pos.unrealized_pnl || 0) >= 0 ? 'positive' : 'negative';
+                const pnlSign = (pos.unrealized_pnl || 0) >= 0 ? '+' : '';
+                const pnlPctSign = (pos.unrealized_pnl_pct || 0) >= 0 ? '+' : '';
+
+                // Format entry time
+                let entryTimeStr = '';
+                if (pos.entry_time) {
+                    const entryDate = new Date(pos.entry_time);
+                    entryTimeStr = entryDate.toLocaleString('en-US', {
+                        month: 'short', day: 'numeric',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    });
+                }
+
+                // Build leverage badge (prominent if > 1x)
+                const leverageBadge = (pos.leverage && pos.leverage > 1)
+                    ? `<span class="leverage-badge">${pos.leverage}X</span>`
+                    : '';
+
+                return `
+                    <div class="position-item ${directionClass}">
+                        <div class="position-header">
+                            <span class="position-symbol">${pos.symbol}</span>
+                            <div>
+                                <span class="position-direction ${directionClass}">${directionIcon} ${pos.direction}</span>
+                                ${leverageBadge}
+                            </div>
+                        </div>
+                        ${entryTimeStr ? `<div class="entry-time-display">📅 Entry: ${entryTimeStr}</div>` : ''}
+                        <div class="position-details">
+                            <div class="detail-item">
+                                <span class="detail-label">Amount:</span>
+                                <span class="detail-value">${pos.amount.toFixed(6)}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Entry Price:</span>
+                                <span class="detail-value">$${pos.entry_price.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Current Price:</span>
+                                <span class="detail-value">$${pos.current_price.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Position Value:</span>
+                                <span class="detail-value">$${(pos.amount * pos.current_price).toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+                            </div>
+                        </div>
+                        ${(pos.stop_loss_price) ? `
+                        <div class="liquidation-info">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                <span style="font-weight: 600;">🚨 Liquidation Price:</span>
+                                <span class="liquidation-price">$${pos.stop_loss_price.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+                            </div>
+                            <div style="font-size: 0.85em; color: #aaa;">
+                                Stop: ${pos.stop_loss_pct}% / ${pos.leverage}x leverage = ${(pos.stop_loss_pct / pos.leverage).toFixed(2)}% price move
+                            </div>
+                            ${pos.cycles_in_loss > 0 ? `
+                            <div style="font-size: 0.85em; color: #ff9500; margin-top: 5px;">
+                                ⚠️ Losing cycles: ${pos.cycles_in_loss}/${pos.max_cycles_in_loss || 6}
+                            </div>
+                            ` : ''}
+                        </div>
+                        ` : ''}
+                        <div class="position-pnl ${pnlClass}">
+                            P&L: ${pnlSign}$${Math.abs(pos.unrealized_pnl || 0).toLocaleString('en-US', {minimumFractionDigits: 2})}
+                            (${pnlPctSign}${(pos.unrealized_pnl_pct || 0).toFixed(2)}%)
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateTradeHistory(trades) {
+            const container = document.getElementById('tradeHistory');
+
+            if (!trades || trades.length === 0) {
+                container.innerHTML = '<div class="empty">No trade history</div>';
+                return;
+            }
+
+            container.innerHTML = trades.map(trade => {
+                const actionClass = trade.action.toLowerCase().replace('_', '-');
+                const timestamp = new Date(trade.timestamp).toLocaleString();
+                const isClose = trade.action.startsWith('CLOSE');
+
+                // For CLOSE trades, show P&L information
+                let pnlSection = '';
+                if (isClose && trade.realized_pnl !== undefined && trade.realized_pnl !== null) {
+                    const pnlColor = trade.realized_pnl >= 0 ? '#00ff88' : '#ff4444';
+                    const pnlSign = trade.realized_pnl >= 0 ? '+' : '';
+                    const pnlPct = trade.entry_price > 0 ? (trade.realized_pnl / (trade.amount * trade.entry_price)) * 100 : 0;
+                    const leverageStr = trade.leverage && trade.leverage > 1 ? `${trade.leverage}x` : '';
+
+                    pnlSection = `
+                        <div style="margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 6px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <span style="color: #888;">Entry Price:</span>
+                                <span style="font-weight: 600;">$${trade.entry_price.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+                            </div>
+                            ${leverageStr ? `
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <span style="color: #888;">⚡ Leverage:</span>
+                                <span style="font-weight: 600; color: #ff9500;">${leverageStr}</span>
+                            </div>
+                            ` : ''}
+                            <div style="display: flex; justify-content: space-between; font-size: 1.1em; margin-top: 8px; padding-top: 8px; border-top: 1px solid #2a2f4a;">
+                                <span style="font-weight: 600; color: #888;">P&L:</span>
+                                <span style="font-weight: 700; color: ${pnlColor};">
+                                    ${pnlSign}$${Math.abs(trade.realized_pnl).toLocaleString('en-US', {minimumFractionDigits: 2})}
+                                    (${pnlSign}${pnlPct.toFixed(2)}%)
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="trade-item ${actionClass}">
+                        <div class="trade-header">
+                            <span class="trade-action ${actionClass}">${trade.action}</span>
+                            <span style="color: #666; font-size: 0.85em;">${timestamp}</span>
+                        </div>
+                        <div class="trade-details">
+                            ${trade.amount.toFixed(6)} ${trade.symbol} @ $${trade.price.toLocaleString('en-US', {minimumFractionDigits: 2})}
+                            <br>
+                            <strong>Value:</strong> $${trade.value.toLocaleString('en-US', {minimumFractionDigits: 2})}
+                        </div>
+                        ${pnlSection}
+                        ${trade.reasoning ? `<div class="trade-reason">${trade.reasoning}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Load data on page load
+        window.addEventListener('load', () => {
+            loadAgentData();
+
+            // Refresh every 30 seconds
+            setInterval(loadAgentData, 30000);
+        });
+    </script>
+</body>
+</html>
